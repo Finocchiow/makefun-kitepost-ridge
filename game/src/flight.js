@@ -71,7 +71,7 @@ export function createFlight() {
     s.knots = Math.max(18, Math.min(PLANE.maxKnots, s.knots + accel * dt));
 
     const speedMs = s.knots * 0.514;
-    s.vspeed = Math.sin(s.pitch) * speedMs * 0.72 - (s.stall ? 7 : 0) + s.gust * 0.35;
+    s.vspeed = Math.sin(s.pitch) * speedMs * 0.72 - (s.stall ? 5.5 : 0) + s.gust * 0.35;
     s.x += Math.sin(s.heading) * speedMs * dt + s.wind * 0.22 * dt;
     s.z += Math.cos(s.heading) * speedMs * dt;
     s.y += s.vspeed * dt;
@@ -121,7 +121,7 @@ export function createFlight() {
     if (s.y <= floor) {
       const headingErr = Math.abs(((s.heading * 180 / Math.PI) % 360 + 360) % 360);
       const aligned = headingErr < 22 || headingErr > 338;
-      const gentle = s.vspeed > -6.5 && Math.abs(s.roll) < 0.45;
+      const gentle = s.vspeed > -8.5 && Math.abs(s.roll) < 0.45;
       const jobsDone = s.ring >= RINGS.length && s.cargoLanded;
       if (onRunway(s.x, s.z) && s.gear && s.flaps >= 1 && aligned && gentle && s.knots < 105 && jobsDone) {
         s.y = floor;
