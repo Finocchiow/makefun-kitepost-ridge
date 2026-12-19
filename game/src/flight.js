@@ -17,7 +17,7 @@ export function createFlight() {
       knots: 92, throttle: 0.62, fuel: 100, damage: 0,
       gear: false, flaps: 0, ring: 0, cargo: true, cargoDropped: false,
       cargoX: 0, cargoY: -100, cargoZ: 0, cargoVy: 0, cargoLanded: false,
-      score: 0, time: 0, landed: false, crashed: false, message: '',
+      score: 0, time: 0, landed: false, crashed: false, message: '', bounceCooldown: 0,
       messageTime: 0, stall: false, vspeed: 0, wind: 6, gust: 0,
     });
   }
@@ -49,6 +49,7 @@ export function createFlight() {
     let events = 0;
     s.time += dt;
     if (s.messageTime > 0) s.messageTime -= dt;
+    if (s.bounceCooldown > 0) s.bounceCooldown -= dt;
     s.gust = Math.sin(s.time * 0.7) * 2.2 + Math.sin(s.time * 1.9) * 1.1;
 
     s.throttle = Math.max(0, Math.min(1, s.throttle + ctl.throttle * dt * 0.55));
@@ -130,9 +131,12 @@ export function createFlight() {
         s.score += Math.round(smooth + s.fuel * 3 + (100 - s.damage) * 2);
         say('Touchdown on runway 36 — mail delivered');
         events |= EV_LANDED;
-      } else if (gentle && s.knots < 70 && ground > 2) {
-        s.y = floor + 6;
-        s.damage = Math.min(100, s.damage + 18);
+      } else if (gentle && s.knots < 88 && ground > 2) {
+        s.y = floor + 9;
+        if (s.bounceCooldown <= 0) {
+          s.damage = Math.min(100, s.damage + 14);
+          s.bounceCooldown = 2.5;
+        }
         s.knots *= 0.72;
         s.pitch = Math.abs(s.pitch) * 0.4;
         say(!jobsDone && onRunway(s.x, s.z)
