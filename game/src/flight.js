@@ -30,10 +30,17 @@ export function createFlight() {
 
   function dropCargo() {
     if (!s.cargo || s.cargoDropped) return 0;
+    if (s.ring < RINGS.length) {
+      say('Not yet — thread the mail rings before the dock drop');
+      return EV_WARN;
+    }
     s.cargo = false;
     s.cargoDropped = true;
     s.cargoX = s.x; s.cargoY = s.y - 4; s.cargoZ = s.z; s.cargoVy = 0;
-    say('Parcel away — watch it fall to the dock target');
+    const speedMs = s.knots * 0.514;
+    s.cargoVx = Math.sin(s.heading) * speedMs * 0.55;
+    s.cargoVz = Math.cos(s.heading) * speedMs * 0.55;
+    say('Parcel away — it carries your speed, drop early');
     return EV_DROP;
   }
 
@@ -59,7 +66,8 @@ export function createFlight() {
     s.pitch += (targetPitch - s.pitch) * Math.min(1, dt * 2.4);
 
     const drag = 13 + s.flaps * 5 + (s.gear ? 3.5 : 0) + Math.abs(s.roll) * 2.5;
-    const accel = s.throttle * 24 - drag * (s.knots / 100) ** 2 - Math.sin(s.pitch) * 26;
+    const accel = s.throttle * 24 - drag * (s.knots / 100) ** 2 - Math.sin(s.pitch) * 26
+      - (ctl.brake ? 7 : 0);
     s.knots = Math.max(18, Math.min(PLANE.maxKnots, s.knots + accel * dt));
 
     const speedMs = s.knots * 0.514;
@@ -87,7 +95,10 @@ export function createFlight() {
     if (s.cargoDropped && !s.cargoLanded) {
       s.cargoVy = Math.max(-16, s.cargoVy - 22 * dt);
       s.cargoY += s.cargoVy * dt;
-      s.cargoX += s.wind * 0.5 * dt;
+      s.cargoVx *= Math.max(0, 1 - dt * 0.55);
+      s.cargoVz *= Math.max(0, 1 - dt * 0.55);
+      s.cargoX += (s.cargoVx + s.wind * 0.5) * dt;
+      s.cargoZ += s.cargoVz * dt;
       const ground = Math.max(0, terrainHeight(s.cargoX, s.cargoZ));
       if (s.cargoY <= ground + 2) {
         s.cargoY = ground + 2;
@@ -111,7 +122,8 @@ export function createFlight() {
       const headingErr = Math.abs(((s.heading * 180 / Math.PI) % 360 + 360) % 360);
       const aligned = headingErr < 22 || headingErr > 338;
       const gentle = s.vspeed > -6.5 && Math.abs(s.roll) < 0.45;
-      if (onRunway(s.x, s.z) && s.gear && aligned && gentle && s.knots < 105) {
+      const jobsDone = s.ring >= RINGS.length && s.cargoLanded;
+      if (onRunway(s.x, s.z) && s.gear && s.flaps >= 1 && aligned && gentle && s.knots < 105 && jobsDone) {
         s.y = floor;
         s.landed = true;
         const smooth = Math.max(0, 500 - Math.abs(s.vspeed) * 55 - Math.abs(s.x) * 4);
@@ -123,7 +135,11 @@ export function createFlight() {
         s.damage = Math.min(100, s.damage + 18);
         s.knots *= 0.72;
         s.pitch = Math.abs(s.pitch) * 0.4;
-        say(s.gear ? 'Rough bounce off the strip — climb away' : 'Belly scrape! Gear down with G before landing');
+        say(!jobsDone && onRunway(s.x, s.z)
+          ? 'Too soon — finish the rings and the dock drop first'
+          : !s.gear ? 'Belly scrape! Gear down with G before landing'
+            : s.flaps < 1 && onRunway(s.x, s.z) ? 'No flaps, no landing — F for flaps, then try again'
+              : 'Rough bounce off the strip — climb away');
         events |= EV_WARN;
       } else {
         s.y = floor;
